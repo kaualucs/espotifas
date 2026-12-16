@@ -1,4 +1,5 @@
 // Traduz a letra inteira e escolhe as palavras principais de cada verso.
+import { denyAccess } from "@/lib/access";
 import { askAI, createOnce, fail, failFrom, hasApiKey, missingKey, readCache, readJson, UserError } from "@/lib/ai";
 import { findPhrase, hasWords, type Study, type StudyLine } from "@/lib/study";
 
@@ -80,6 +81,9 @@ async function translate(title: string, artist: string, verses: string[]): Promi
 }
 
 export async function POST(request: Request) {
+  const denied = denyAccess(request);
+  if (denied) return denied;
+
   const body = await readJson(request);
   if (
     typeof body?.title !== "string" ||

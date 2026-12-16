@@ -198,6 +198,23 @@ code {
   text-align: center;
 }
 
+.password {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.password input {
+  padding: 11px 16px;
+  border: 1px solid var(--muted);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+
 .lyrics {
   position: relative; /* referência para centralizar o verso atual */
   width: min(760px, 100%);

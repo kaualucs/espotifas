@@ -6,7 +6,9 @@ import type { LyricLine, Lyrics } from "@/lib/lyrics-api";
 import { guessLanguage, listSongWords, splitVerse, type SongWord } from "@/lib/song-words";
 import type { Track } from "@/lib/spotify-api";
 import { hasWords, splitByPhrases, type Study, type StudyLine } from "@/lib/study";
+import { accessStore, getSavedStudy, translateSong } from "@/lib/translation-api";
 import { usePlaybackPosition } from "./now-playing-card";
+import { PasswordForm } from "./password-form";
 import { WordPanel } from "./word-panel";
 
 const MANUAL_SCROLL_PAUSE_MS = 4000;
@@ -19,19 +21,6 @@ type StudyState =
   | { kind: "done"; study: Study }
   | { kind: "error"; message: string };
 
-async function requestStudy(body: object, signal: AbortSignal): Promise<Study | null> {
-  const res = await fetch("/api/study", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal,
-  });
-  if (res.status === 204) return null;
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error ?? "Não deu para traduzir a letra.");
-  return data;
-}
-
 function useStudy(track: Track, lines: string[]) {
   const [state, setState] = useState<StudyState>({ kind: "waiting" });
   const [attempt, setAttempt] = useState(0);
@@ -40,15 +29,16 @@ function useStudy(track: Track, lines: string[]) {
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
+    const song = { title, artist, lines };
 
     async function run() {
       try {
-        let study = await requestStudy({ title, artist, lines, cachedOnly: true }, signal);
+        let study = await getSavedStudy(song, signal);
         if (!study) {
           if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, TRANSLATE_DELAY_MS));
           if (signal.aborted) return;
           setState({ kind: "translating" });
-          study = await requestStudy({ title, artist, lines }, signal);
+          study = await translateSong(song, signal);
         }
         if (study) setState({ kind: "done", study });
       } catch (e) {
@@ -78,6 +68,7 @@ export function StudyLyrics({ track, lyrics }: StudyLyricsProps) {
   );
   const { state, retry } = useStudy(track, texts);
   const study = state.kind === "done" ? state.study : null;
+  const needsPassword = accessStore.use().needed;
   const guess = useMemo(() => guessLanguage(texts), [texts]);
   const language = study?.language ?? guess;
   const words = useMemo(() => listSongWords(texts, study, language), [texts, study, language]);
@@ -90,7 +81,7 @@ export function StudyLyrics({ track, lyrics }: StudyLyricsProps) {
         {state.kind === "waiting" && "A tradução começa em alguns segundos…"}
         {state.kind === "translating" && "Traduzindo a letra… na primeira vez pode demorar um pouco."}
         {study?.language === "pt" && "Esta música já está em português."}
-        {state.kind === "error" && (
+        {state.kind === "error" && !needsPassword && (
           <>
             <span className="error">{state.message}</span>{" "}
             <button className="button ghost" onClick={retry}>
@@ -99,6 +90,7 @@ export function StudyLyrics({ track, lyrics }: StudyLyricsProps) {
           </>
         )}
       </div>
+      {needsPassword && <PasswordForm onSubmit={retry} />}
       {lyrics.kind === "plain" && <p className="muted">Esta letra não tem sincronia com a música.</p>}
       {language !== "pt" && (
         <p className="legend">

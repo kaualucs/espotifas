@@ -5,6 +5,7 @@ import { addCard, getCard, postponeCard, restoreCard, type Flashcard } from "@/l
 import { knowledgeStore, setLevel, type Level } from "@/lib/knowledge";
 import type { SongWord } from "@/lib/song-words";
 import type { WordInfo } from "@/lib/study";
+import { explainWord } from "@/lib/translation-api";
 import { Highlighted } from "./highlighted";
 import { SwipeDeck, type Direction, type SwipeOption } from "./swipe-deck";
 
@@ -14,21 +15,13 @@ const OPTIONS: Record<Direction, SwipeOption> = {
   right: { label: "Sim", level: "yes" },
 };
 
-// Cada palavra é buscada uma vez por visita; o servidor também guarda no disco.
+// Cada palavra é buscada uma vez por visita; depois disso, vem do que o navegador guardou.
 const lookups = new Map<string, Promise<WordInfo>>();
 
 function lookup({ key, word }: SongWord): Promise<WordInfo> {
   let job = lookups.get(key);
   if (!job) {
-    job = fetch("/api/word", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ word, language: key.slice(0, key.indexOf(":")) }),
-    }).then(async (res) => {
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error ?? "Não deu para buscar a tradução.");
-      return data as WordInfo;
-    });
+    job = explainWord(word, key.slice(0, key.indexOf(":")));
     job.catch(() => lookups.delete(key)); // permite tentar de novo
     lookups.set(key, job);
   }

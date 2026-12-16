@@ -18,6 +18,19 @@ Mostra a música que está tocando no seu Spotify (no celular ou no PC), com a b
 
 Se mudar o `.env.local`, pare o `npm run dev` (Ctrl+C) e rode de novo.
 
+## Como publicar no Vercel
+
+1. Em [vercel.com](https://vercel.com), entre com o GitHub e importe este repositório.
+2. Antes do primeiro deploy, cadastre as variáveis de ambiente:
+   - `NEXT_PUBLIC_SPOTIFY_CLIENT_ID`: o mesmo do `.env.local`
+   - `GEMINI_API_KEY`: a mesma do `.env.local`
+   - `APP_PASSWORD`: uma senha longa, inventada por você. Sem ela, a tradução não funciona no Vercel.
+3. No painel do Spotify, adicione o redirect `https://SEU-PROJETO.vercel.app/callback` e mantenha o de `127.0.0.1`.
+
+Se mudar uma variável depois, faça um novo deploy. Em outra hospedagem, defina `APP_PASSWORD` também: sem ela, a tradução fica aberta a qualquer pessoa.
+
+Respostas e flashcards ficam no navegador de cada endereço. Para levá-los de um para outro, use **Exportar** e **Importar** na tela de Flashcards.
+
 ## O que cada arquivo faz
 
 - `lib/spotify-auth.ts`: login com PKCE e renovação automática do token
@@ -35,6 +48,9 @@ Se mudar o `.env.local`, pare o `npm run dev` (Ctrl+C) e rode de novo.
 - `lib/song-words.ts`: separa a letra em palavras
 - `lib/knowledge.ts`: o que você respondeu sobre cada palavra
 - `lib/local-store.ts`: guarda dados no navegador
+- `lib/access.ts`: confere a senha do app
+- `lib/translation-api.ts`: pede as traduções e guarda no navegador
+- `app/password-form.tsx`: campo da senha
 - `lib/ai.ts`: chamadas ao Gemini, com o resultado salvo em `.cache`, para não gastar a cota à toa
 - `app/api/study/route.ts`: traduz a letra inteira
 - `app/api/word/route.ts`: explica uma palavra

@@ -1,4 +1,5 @@
 // Explica uma palavra ou expressão, com um exemplo. O resultado vale para todas as músicas.
+import { denyAccess } from "@/lib/access";
 import { askAI, createOnce, fail, failFrom, hasApiKey, missingKey, readCache, readJson } from "@/lib/ai";
 import { hasWords, type WordInfo } from "@/lib/study";
 
@@ -23,6 +24,9 @@ const SCHEMA = {
 };
 
 export async function POST(request: Request) {
+  const denied = denyAccess(request);
+  if (denied) return denied;
+
   const body = await readJson(request);
   if (
     typeof body?.word !== "string" ||

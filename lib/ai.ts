@@ -101,6 +101,7 @@ export function createOnce<T>(folder: string, key: unknown, create: () => Promis
   if (!job) {
     job = create()
       .then(async (result) => {
+        if (process.env.VERCEL) return result; // lá o disco não aceita gravação; o navegador guarda
         try {
           await mkdir(path.dirname(file), { recursive: true });
           await writeFile(file, JSON.stringify(result));
