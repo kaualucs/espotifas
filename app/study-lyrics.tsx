@@ -93,18 +93,6 @@ export function StudyLyrics({ track, lyrics }: StudyLyricsProps) {
       </div>
       {needsPassword && <PasswordForm onSubmit={retry} />}
       {lyrics.kind === "plain" && <p className="muted">Esta letra não tem sincronia com a música.</p>}
-      {language !== "pt" && (
-        <p className="legend">
-          <span className="word level-yes">conheço</span>
-          <span className="word level-unsure">não tenho certeza</span>
-          <span className="word level-no">não conheço</span>
-          {study && (
-            <span>
-              <span className="pair pair-0">mesmo fundo</span> = expressão e sua tradução
-            </span>
-          )}
-        </p>
-      )}
       <div className="study">
         {lyrics.kind === "synced" ? (
           <SyncedLyrics track={track} lines={lyrics.lines} {...linesProps} />
@@ -198,10 +186,11 @@ type LineProps = {
 // memo: a posição da música muda a cada quadro, mas só os versos que mudaram precisam ser refeitos.
 const Line = memo(function Line({ text, study, language, active, knowledge, onSelect }: LineProps) {
   const phrases = study?.words ?? [];
+  const keys = phrases.map((p) => wordKey(language, p.source));
   // Palavra ainda não respondida conta como desconhecida.
   const levelClass = (key: string) => `level-${knowledge[key] ?? "no"}`;
-  // O mesmo fundo no verso e na tradução mostra o que foi traduzido pelo quê.
-  const pairClass = (phrase: number) => `pair pair-${phrase}`;
+  // O mesmo fundo no verso e na tradução mostra o que foi traduzido pelo quê. O que você já conhece não precisa.
+  const pairClass = (key: string, phrase: number) => (knowledge[key] === "yes" ? "" : `pair pair-${phrase}`);
 
   return (
     <div className={active ? "line active" : "line"} aria-current={active || undefined}>
@@ -214,7 +203,7 @@ const Line = memo(function Line({ text, study, language, active, knowledge, onSe
                 word ? (
                   <button
                     key={i}
-                    className={`word ${levelClass(word.key)} ${word.phrase ? pairClass(phrases.indexOf(word.phrase)) : ""}`}
+                    className={`word ${levelClass(word.key)} ${word.phrase ? pairClass(word.key, phrases.indexOf(word.phrase)) : ""}`}
                     onClick={() => onSelect(word)}
                   >
                     {part}
@@ -230,10 +219,7 @@ const Line = memo(function Line({ text, study, language, active, knowledge, onSe
             segment.word === null ? (
               segment.text
             ) : (
-              <span
-                key={i}
-                className={`${levelClass(wordKey(language, phrases[segment.word].source))} ${pairClass(segment.word)}`}
-              >
+              <span key={i} className={`${levelClass(keys[segment.word])} ${pairClass(keys[segment.word], segment.word)}`}>
                 {segment.text}
               </span>
             ),

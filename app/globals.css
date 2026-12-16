@@ -328,15 +328,6 @@ button.word.pair:hover {
   text-decoration-style: dotted;
 }
 
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 20px;
-  margin: 0;
-  font-size: 14px;
-}
-
 /* Letra no centro e painel de palavras na lateral */
 .study {
   display: grid;
