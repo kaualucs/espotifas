@@ -613,6 +613,10 @@ button.word:hover {
   border-top: 1px solid var(--line);
 }
 
+.sync {
+  font-size: 13px;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

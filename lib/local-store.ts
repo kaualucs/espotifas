@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 export function createLocalStore<T>(key: string, empty: T, parse: (data: unknown) => T) {
   let value: T | null = null;
   const listeners = new Set<() => void>();
+  let changeListener: ((before: T, after: T) => void) | null = null;
   const notifyAll = () => listeners.forEach((notify) => notify());
 
   function get(): T {
@@ -19,9 +20,11 @@ export function createLocalStore<T>(key: string, empty: T, parse: (data: unknown
   }
 
   function set(next: T) {
+    const before = get();
     localStorage.setItem(key, JSON.stringify(next));
     value = next;
     notifyAll();
+    changeListener?.(before, next);
   }
 
   // Outra aba mexeu: descarta a cópia em memória e lê de novo.
@@ -43,5 +46,10 @@ export function createLocalStore<T>(key: string, empty: T, parse: (data: unknown
     };
   }
 
-  return { get, set, use: () => useSyncExternalStore(subscribe, get, () => empty) };
+  /** Avisa a cada mudança feita nesta aba. */
+  function onChange(listener: (before: T, after: T) => void) {
+    changeListener = listener;
+  }
+
+  return { get, set, onChange, use: () => useSyncExternalStore(subscribe, get, () => empty) };
 }

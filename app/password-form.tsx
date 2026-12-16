@@ -1,23 +1,23 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { accessStore } from "@/lib/translation-api";
+import { accessStore } from "@/lib/app-api";
 
 /** Pede a senha do app. Só aparece na versão publicada na internet. */
-export function PasswordForm({ onSubmit }: { onSubmit: () => void }) {
+export function PasswordForm({ onSubmit }: { onSubmit?: () => void }) {
   const { password: rejected } = accessStore.use();
   const [password, setPassword] = useState("");
 
   function submit(e: FormEvent) {
     e.preventDefault();
     accessStore.set({ password: password.trim(), needed: false });
-    onSubmit();
+    onSubmit?.();
   }
 
   return (
     <form className="password" onSubmit={submit}>
       <label htmlFor="app-password">
-        {rejected ? "Senha incorreta. Tente de novo:" : "Digite a senha do app para traduzir:"}
+        {rejected ? "Senha incorreta. Tente de novo:" : "Digite a senha do app:"}
       </label>
       <input
         id="app-password"

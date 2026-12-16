@@ -29,7 +29,17 @@ Se mudar o `.env.local`, pare o `npm run dev` (Ctrl+C) e rode de novo.
 
 Se mudar uma variável depois, faça um novo deploy. Em outra hospedagem, defina `APP_PASSWORD` também: sem ela, a tradução fica aberta a qualquer pessoa.
 
-Respostas e flashcards ficam no navegador de cada endereço. Para levá-los de um para outro, use **Exportar** e **Importar** na tela de Flashcards.
+## Como salvar o progresso num banco (Supabase)
+
+Sem banco, respostas e flashcards ficam só no navegador de cada endereço. Com ele, aparecem em todos os aparelhos.
+
+1. No Vercel, abra o projeto, vá em **Storage**, crie um banco **Supabase** no plano Free e conecte ao projeto. As chaves são cadastradas sozinhas.
+2. Clique em **Open in Supabase**, abra o **SQL Editor**, cole o conteúdo de `supabase/schema.sql` e clique em **Run**.
+3. No Vercel, faça um novo deploy.
+
+Para o app do PC usar o mesmo banco, copie `SUPABASE_URL` e `SUPABASE_SECRET_KEY` para o `.env.local`.
+
+Todos que têm a senha usam o mesmo progresso. No plano gratuito, o Supabase pausa o banco depois de uma semana sem uso: reative no painel dele. Enquanto isso, o progresso continua salvo no navegador e sobe depois.
 
 ## O que cada arquivo faz
 
@@ -48,6 +58,11 @@ Respostas e flashcards ficam no navegador de cada endereço. Para levá-los de u
 - `lib/song-words.ts`: separa a letra em palavras
 - `lib/knowledge.ts`: o que você respondeu sobre cada palavra
 - `lib/local-store.ts`: guarda dados no navegador
+- `supabase/schema.sql`: tabelas do banco
+- `lib/db.ts`: acesso ao banco, só no servidor
+- `lib/progress.ts`, `lib/progress-sync.ts` e `app/progress-sync.tsx`: mantêm o progresso igual em todos os aparelhos
+- `app/api/progress/route.ts`: grava e devolve o progresso
+- `lib/app-api.ts`: pedidos ao servidor, com a senha
 - `lib/access.ts`: confere a senha do app
 - `lib/translation-api.ts`: pede as traduções e guarda no navegador
 - `app/password-form.tsx`: campo da senha

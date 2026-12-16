@@ -1,4 +1,4 @@
-// Senha que protege a tradução quando o app está na internet. Só para uso no servidor.
+// Senha que protege a tradução e o progresso quando o app está na internet. Só para uso no servidor.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { fail } from "./ai";
 
@@ -23,5 +23,5 @@ export function denyAccess(request: Request): Response | null {
     return fail("Falta cadastrar APP_PASSWORD nas variáveis de ambiente do Vercel.", 503);
   }
   const sent = decode(request.headers.get("x-app-password"));
-  return timingSafeEqual(sha256(sent), sha256(password)) ? null : fail("Digite a senha do app para traduzir.", 401);
+  return timingSafeEqual(sha256(sent), sha256(password)) ? null : fail("Digite a senha do app.", 401);
 }

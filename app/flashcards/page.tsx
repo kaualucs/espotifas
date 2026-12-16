@@ -14,7 +14,10 @@ import {
   type Grade,
 } from "@/lib/flashcards";
 import { knowledgeStore, type Level } from "@/lib/knowledge";
+import { accessStore } from "@/lib/app-api";
+import { syncStatus } from "@/lib/progress-sync";
 import { Highlighted } from "../highlighted";
+import { PasswordForm } from "../password-form";
 import { SwipeDeck, type Direction, type SwipeOption } from "../swipe-deck";
 
 const GRADES: Record<Direction, { grade: Grade; label: string; level: Level }> = {
@@ -31,6 +34,8 @@ function intervalLabel(days: number) {
 export default function FlashcardsPage() {
   const cards = useFlashcards();
   const knowledge = knowledgeStore.use();
+  const needsPassword = accessStore.use().needed;
+  const status = syncStatus.use();
   const [now, setNow] = useState<number | null>(null);
   const [message, setMessage] = useState("");
 
@@ -78,6 +83,7 @@ export default function FlashcardsPage() {
         </Link>
       </nav>
       <h1 className="brand">Flashcards</h1>
+      {needsPassword && <PasswordForm />}
 
       {cards.length === 0 && (
         <p className="muted">Você ainda não guardou nenhuma palavra. Durante a música, as palavras que você marcar com “Não” ou “Não tenho certeza” aparecem aqui.</p>
@@ -122,6 +128,13 @@ export default function FlashcardsPage() {
       <p className="muted" role="status">
         {message}
       </p>
+      {!needsPassword && (
+        <p className="muted sync">
+          {status === "ok" && "Progresso salvo no banco: aparece em todos os seus aparelhos."}
+          {status === "off" && "Progresso salvo só neste navegador."}
+          {status !== "ok" && status !== "off" && status}
+        </p>
+      )}
     </main>
   );
 }

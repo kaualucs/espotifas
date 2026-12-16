@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { GoogleGenAI } from "@google/genai";
+import { getTranslation, hasDb, saveTranslation } from "./db";
 
 // Todos têm plano gratuito, cada um com a sua cota. Se um estiver sobrecarregado ou sem cota, o app tenta o próximo.
 // O 3.6 fica por último porque demora mais de um minuto por letra.
@@ -78,36 +79,54 @@ export async function askAI<T>({ system, content, schema, prefer }: Question): P
   throw lastError;
 }
 
-function cacheFile(folder: string, key: unknown) {
+function cacheEntry(folder: string, key: unknown) {
   const hash = createHash("sha256").update(JSON.stringify(key)).digest("hex");
-  return path.join(process.cwd(), ".cache", folder, `${hash}.json`);
+  return { hash, file: path.join(process.cwd(), ".cache", folder, `${hash}.json`) };
 }
 
 export async function readCache<T>(folder: string, key: unknown): Promise<T | null> {
+  const { hash, file } = cacheEntry(folder, key);
   try {
-    return JSON.parse(await readFile(cacheFile(folder, key), "utf8"));
+    return JSON.parse(await readFile(file, "utf8"));
   } catch {
+    // Não está no disco.
+  }
+  if (!hasDb()) return null;
+  try {
+    return (await getTranslation(folder, hash)) as T | null;
+  } catch (e) {
+    console.error("Não deu para ler a tradução do banco:", e);
     return null;
+  }
+}
+
+async function writeCache(folder: string, key: unknown, result: unknown) {
+  const { hash, file } = cacheEntry(folder, key);
+  try {
+    if (hasDb()) await saveTranslation(folder, hash, result);
+  } catch (e) {
+    console.error("Não deu para salvar a tradução no banco:", e);
+  }
+  if (process.env.VERCEL) return; // lá o disco não aceita gravação
+  try {
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, JSON.stringify(result));
+  } catch (e) {
+    console.error("Não deu para salvar a tradução no disco:", e);
   }
 }
 
 // Pedidos iguais ao mesmo tempo dividem a mesma chamada, para não gastar a cota duas vezes.
 const running = new Map<string, Promise<unknown>>();
 
-/** Roda "create" e guarda o resultado no disco, para não pedir a mesma coisa de novo. */
+/** Roda "create" e guarda o resultado, para não pedir a mesma coisa de novo. */
 export function createOnce<T>(folder: string, key: unknown, create: () => Promise<T>): Promise<T> {
-  const file = cacheFile(folder, key);
+  const { file } = cacheEntry(folder, key);
   let job = running.get(file) as Promise<T> | undefined;
   if (!job) {
     job = create()
       .then(async (result) => {
-        if (process.env.VERCEL) return result; // lá o disco não aceita gravação; o navegador guarda
-        try {
-          await mkdir(path.dirname(file), { recursive: true });
-          await writeFile(file, JSON.stringify(result));
-        } catch (e) {
-          console.error("Não deu para salvar a tradução no disco:", e);
-        }
+        await writeCache(folder, key, result);
         return result;
       })
       .finally(() => running.delete(file));

@@ -30,33 +30,33 @@ function isCard(c: Partial<Flashcard> | null): c is Flashcard {
   );
 }
 
-function parseCards(data: unknown): Flashcard[] {
+export function parseCards(data: unknown): Flashcard[] {
   if (!Array.isArray(data)) throw new Error("Dados inválidos.");
   return data.filter(isCard);
 }
 
-const store = createLocalStore<Flashcard[]>("flashcards", [], parseCards);
+export const cardStore = createLocalStore<Flashcard[]>("flashcards", [], parseCards);
 
-export const useFlashcards = store.use;
+export const useFlashcards = cardStore.use;
 
 export function removeCard(id: string) {
-  store.set(store.get().filter((c) => c.id !== id));
+  cardStore.set(cardStore.get().filter((c) => c.id !== id));
 }
 
 /** Cria o cartão para revisar já. Se a palavra já tem cartão, não muda nada. */
 export function addCard(card: Omit<Flashcard, "dueAt" | "intervalDays">) {
-  if (store.get().some((c) => c.id === card.id)) return;
-  store.set([...store.get(), { ...card, dueAt: Date.now(), intervalDays: 0 }]);
+  if (cardStore.get().some((c) => c.id === card.id)) return;
+  cardStore.set([...cardStore.get(), { ...card, dueAt: Date.now(), intervalDays: 0 }]);
 }
 
 export function getCard(id: string) {
-  return store.get().find((c) => c.id === id);
+  return cardStore.get().find((c) => c.id === id);
 }
 
 /** Volta o cartão ao estado anterior; sem estado anterior, remove. */
 export function restoreCard(id: string, card: Flashcard | undefined) {
   if (!card) return removeCard(id);
-  store.set(store.get().map((c) => (c.id === id ? card : c)));
+  cardStore.set(cardStore.get().map((c) => (c.id === id ? card : c)));
 }
 
 /** Próximo intervalo, em dias. Acertar aumenta o intervalo; errar volta ao começo. */
@@ -68,8 +68,8 @@ export function nextInterval(current: number, grade: Grade) {
 
 /** Agenda a próxima revisão e atualiza a cor da palavra nas letras. */
 export function reviewCard(id: string, grade: Grade) {
-  store.set(
-    store.get().map((c) => {
+  cardStore.set(
+    cardStore.get().map((c) => {
       if (c.id !== id) return c;
       const intervalDays = nextInterval(c.intervalDays, grade);
       return { ...c, intervalDays, dueAt: Date.now() + (intervalDays === 0 ? AGAIN_MS : intervalDays * DAY_MS) };
@@ -87,13 +87,13 @@ export function postponeCard(id: string) {
 /** Adia os cartões de palavras que já estão verdes e nunca foram revisadas. */
 export function postponeKnownCards() {
   const knowledge = knowledgeStore.get();
-  for (const { id, intervalDays } of store.get()) {
+  for (const { id, intervalDays } of cardStore.get()) {
     if (intervalDays === 0 && knowledge[id] === "yes") reviewCard(id, "easy");
   }
 }
 
 export function exportBackup() {
-  return JSON.stringify({ cards: store.get(), knowledge: knowledgeStore.get() }, null, 2);
+  return JSON.stringify({ cards: cardStore.get(), knowledge: knowledgeStore.get() }, null, 2);
 }
 
 /** Junta o backup ao que já existe, sem sobrescrever nada. Devolve quantos cartões entraram. */
@@ -102,9 +102,9 @@ export function importBackup(json: string) {
   const imported = parseCards(data?.cards);
   const knowledge = parseKnowledge(data.knowledge ?? {});
 
-  const known = new Set(store.get().map((c) => c.id));
+  const known = new Set(cardStore.get().map((c) => c.id));
   const added = imported.filter((c) => !known.has(c.id) && known.add(c.id));
-  store.set([...store.get(), ...added]);
+  cardStore.set([...cardStore.get(), ...added]);
   knowledgeStore.set({ ...knowledge, ...knowledgeStore.get() });
   return added.length;
 }
