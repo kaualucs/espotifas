@@ -98,6 +98,11 @@ export function StudyLyrics({ track, lyrics }: StudyLyricsProps) {
           <span className="word level-yes">conheço</span>
           <span className="word level-unsure">não tenho certeza</span>
           <span className="word level-no">não conheço</span>
+          {study && (
+            <span>
+              <span className="pair pair-0">mesmo fundo</span> = expressão e sua tradução
+            </span>
+          )}
         </p>
       )}
       <div className="study">
@@ -195,6 +200,8 @@ const Line = memo(function Line({ text, study, language, active, knowledge, onSe
   const phrases = study?.words ?? [];
   // Palavra ainda não respondida conta como desconhecida.
   const levelClass = (key: string) => `level-${knowledge[key] ?? "no"}`;
+  // O mesmo fundo no verso e na tradução mostra o que foi traduzido pelo quê.
+  const pairClass = (phrase: number) => `pair pair-${phrase}`;
 
   return (
     <div className={active ? "line active" : "line"} aria-current={active || undefined}>
@@ -205,7 +212,11 @@ const Line = memo(function Line({ text, study, language, active, knowledge, onSe
             ? text
             : splitVerse(text, study, language).map(({ text: part, word }, i) =>
                 word ? (
-                  <button key={i} className={`word ${levelClass(word.key)}`} onClick={() => onSelect(word)}>
+                  <button
+                    key={i}
+                    className={`word ${levelClass(word.key)} ${word.phrase ? pairClass(phrases.indexOf(word.phrase)) : ""}`}
+                    onClick={() => onSelect(word)}
+                  >
                     {part}
                   </button>
                 ) : (
@@ -219,7 +230,10 @@ const Line = memo(function Line({ text, study, language, active, knowledge, onSe
             segment.word === null ? (
               segment.text
             ) : (
-              <span key={i} className={levelClass(wordKey(language, phrases[segment.word].source))}>
+              <span
+                key={i}
+                className={`${levelClass(wordKey(language, phrases[segment.word].source))} ${pairClass(segment.word)}`}
+              >
                 {segment.text}
               </span>
             ),

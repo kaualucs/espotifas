@@ -292,6 +292,32 @@ button.word:hover {
   border-radius: 4px;
 }
 
+/* Fundo = par: a expressão do verso e o trecho dela na tradução. Até 3 pares por verso. */
+.pair,
+button.word.pair:hover {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--pair);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+button.word.pair:hover {
+  filter: brightness(1.2);
+}
+
+.pair-0 {
+  --pair: #24436b;
+}
+
+.pair-1 {
+  --pair: #55306a;
+}
+
+.pair-2 {
+  --pair: #1d4f46;
+}
+
 .word.level-unsure {
   text-decoration-line: underline;
   text-decoration-style: dashed;
