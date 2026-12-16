@@ -216,7 +216,7 @@ const Line = memo(function Line({ text, study, language, active, knowledge, onSe
       {study && (
         <p className="translation">
           {splitByPhrases(study.translation, phrases.map((p) => p.target)).map((segment, i) =>
-            segment.word === null ? (
+            segment.word === null || knowledge[keys[segment.word]] === "yes" ? (
               segment.text
             ) : (
               <span key={i} className={`${levelClass(keys[segment.word])} ${pairClass(keys[segment.word], segment.word)}`}>
