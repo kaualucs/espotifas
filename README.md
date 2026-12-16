@@ -18,28 +18,23 @@ Mostra a música que está tocando no seu Spotify (no celular ou no PC), com a b
 
 Se mudar o `.env.local`, pare o `npm run dev` (Ctrl+C) e rode de novo.
 
-## Como publicar no Vercel
+## Como publicar no Vercel, com contas
 
-1. Em [vercel.com](https://vercel.com), entre com o GitHub e importe este repositório.
-2. Antes do primeiro deploy, cadastre as variáveis de ambiente:
-   - `NEXT_PUBLIC_SPOTIFY_CLIENT_ID`: o mesmo do `.env.local`
-   - `GEMINI_API_KEY`: a mesma do `.env.local`
-   - `APP_PASSWORD`: uma senha longa, inventada por você. Sem ela, a tradução não funciona no Vercel.
-3. No painel do Spotify, adicione o redirect `https://SEU-PROJETO.vercel.app/callback` e mantenha o de `127.0.0.1`.
+Na internet, cada pessoa cria uma conta e cadastra o próprio Client ID do Spotify e a própria chave do Gemini. A tela mostra o passo a passo. As contas e o progresso ficam no Supabase.
 
-Se mudar uma variável depois, faça um novo deploy. Em outra hospedagem, defina `APP_PASSWORD` também: sem ela, a tradução fica aberta a qualquer pessoa.
+1. Em [vercel.com](https://vercel.com), entre com o GitHub e importe este repositório. Não precisa cadastrar nenhuma variável.
+2. No projeto, vá em **Storage**, crie um banco **Supabase** no plano Free e conecte ao projeto. As chaves são cadastradas sozinhas.
+3. Clique em **Open in Supabase**, abra o **SQL Editor**, cole o conteúdo de `supabase/schema.sql` e clique em **Run**.
+4. No Vercel, faça um novo deploy.
 
-## Como salvar o progresso num banco (Supabase)
+Bom saber:
 
-Sem banco, respostas e flashcards ficam só no navegador de cada endereço. Com ele, aparecem em todos os aparelhos.
+- Qualquer pessoa com o endereço pode criar uma conta. Para bloquear ou apagar uma, use **Authentication → Users** no Supabase. Apagar a conta apaga também o progresso dela.
+- O app não envia e-mails: não confirma o endereço nem recupera a senha.
+- As chaves do Gemini ficam criptografadas a partir da `SUPABASE_SECRET_KEY`. Se você trocar essa chave, todos precisam entrar de novo e recadastrar a do Gemini.
+- No plano gratuito, o Supabase pausa o banco depois de uma semana sem uso: reative no painel dele. Enquanto isso, ninguém consegue entrar.
 
-1. No Vercel, abra o projeto, vá em **Storage**, crie um banco **Supabase** no plano Free e conecte ao projeto. As chaves são cadastradas sozinhas.
-2. Clique em **Open in Supabase**, abra o **SQL Editor**, cole o conteúdo de `supabase/schema.sql` e clique em **Run**.
-3. No Vercel, faça um novo deploy.
-
-Para o app do PC usar o mesmo banco, copie `SUPABASE_URL` e `SUPABASE_SECRET_KEY` para o `.env.local`.
-
-Todos que têm a senha usam o mesmo progresso. No plano gratuito, o Supabase pausa o banco depois de uma semana sem uso: reative no painel dele. Enquanto isso, o progresso continua salvo no navegador e sobe depois.
+Para o app do PC usar as mesmas contas, copie `SUPABASE_URL` e `SUPABASE_SECRET_KEY` para o `.env.local`.
 
 ## O que cada arquivo faz
 
@@ -59,13 +54,18 @@ Todos que têm a senha usam o mesmo progresso. No plano gratuito, o Supabase pau
 - `lib/knowledge.ts`: o que você respondeu sobre cada palavra
 - `lib/local-store.ts`: guarda dados no navegador
 - `supabase/schema.sql`: tabelas do banco
-- `lib/db.ts`: acesso ao banco, só no servidor
+- `lib/db.ts`: acesso ao banco e às contas, só no servidor
 - `lib/progress.ts`, `lib/progress-sync.ts` e `app/progress-sync.tsx`: mantêm o progresso igual em todos os aparelhos
 - `app/api/progress/route.ts`: grava e devolve o progresso
-- `lib/app-api.ts`: pedidos ao servidor, com a senha
-- `lib/access.ts`: confere a senha do app
+- `lib/app-api.ts`: conta atual e pedidos ao servidor
+- `lib/access.ts`: sessão de quem entrou
+- `lib/secrets.ts`: assina a sessão e criptografa a chave do Gemini
+- `lib/http.ts`: respostas e erros das rotas
+- `app/api/login`, `app/api/logout` e `app/api/account`: entrar, sair e dados da conta
+- `lib/account.ts`: entrar, sair e mudar a conta, no navegador
+- `app/account-gate.tsx`, `app/login-form.tsx`, `app/keys-form.tsx` e `app/leave-button.tsx`: telas de entrar e de cadastrar as chaves
+- `app/conta/page.tsx`: tela Minha conta
 - `lib/translation-api.ts`: pede as traduções e guarda no navegador
-- `app/password-form.tsx`: campo da senha
 - `lib/ai.ts`: chamadas ao Gemini, com o resultado salvo em `.cache`, para não gastar a cota à toa
 - `app/api/study/route.ts`: traduz a letra inteira
 - `app/api/word/route.ts`: explica uma palavra
@@ -75,6 +75,6 @@ Todos que têm a senha usam o mesmo progresso. No plano gratuito, o Supabase pau
 
 ## Problemas comuns
 
-- **"INVALID_CLIENT: Invalid redirect URI"**: o redirect cadastrado no painel tem que ser exatamente `http://127.0.0.1:3000/callback`.
+- **"INVALID_CLIENT: Invalid redirect URI"**: o redirect cadastrado no painel tem que ser exatamente o endereço do app com `/callback` no fim. No PC, `http://127.0.0.1:3000/callback`.
 - **Erro 403**: entre com a mesma conta Premium que criou o app no painel.
 - **Pede login de novo depois de uns meses**: é normal. O Spotify faz o login vencer a cada 6 meses.

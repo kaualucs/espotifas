@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { hasClientId, isLoggedIn, login, logout } from "@/lib/spotify-auth";
+import { accountStore } from "@/lib/app-api";
+import { isLoggedIn, login, logout } from "@/lib/spotify-auth";
 import { getNowPlaying, NotLoggedInError, RateLimitError, type NowPlaying, type PlayerCommand } from "@/lib/spotify-api";
+import { AccountGate } from "./account-gate";
 import { LyricsPanel } from "./lyrics-panel";
 import { NowPlayingCard } from "./now-playing-card";
 
@@ -11,22 +13,19 @@ const AFTER_COMMAND_MS = 500; // tempo para o Spotify aplicar o comando
 const POLL_MS = 3000; // consultar mais rápido que isso só gasta a cota da API
 
 export default function Home() {
-  const [ready, setReady] = useState(false);
-  const [loggedIn, setLoggedIn] = useState(false);
+  return (
+    <AccountGate>
+      <Player />
+    </AccountGate>
+  );
+}
+
+function Player() {
+  const hasAccount = Boolean(accountStore.use()?.userId);
+  const [loggedIn, setLoggedIn] = useState(isLoggedIn);
   const [nowPlaying, setNowPlaying] = useState<NowPlaying | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pollNow = useRef<() => void>(() => {});
-
-  // O login fica salvo no navegador, então só dá pra ler depois que a página carrega.
-  useEffect(() => {
-    // O Spotify não aceita "localhost" no login: se a página abriu por ele, troca para 127.0.0.1.
-    if (window.location.hostname === "localhost") {
-      window.location.replace(window.location.href.replace("//localhost", "//127.0.0.1"));
-      return;
-    }
-    setLoggedIn(isLoggedIn());
-    setReady(true);
-  }, []);
 
   // Consulta o Spotify a cada 3 s enquanto a aba estiver visível.
   useEffect(() => {
@@ -91,22 +90,14 @@ export default function Home() {
     setTimeout(() => pollNow.current(), AFTER_COMMAND_MS);
   }
 
-  if (!ready) return null;
-
-  if (!hasClientId()) {
-    return (
-      <main>
-        <p className="hint">
-          Falta o Client ID. Copie o arquivo <code>.env.local.example</code> para <code>.env.local</code>, cole o
-          Client ID do painel do Spotify e reinicie o <code>npm run dev</code>.
-        </p>
-      </main>
-    );
-  }
-
   if (!loggedIn) {
     return (
       <main>
+        {hasAccount && (
+          <nav className="top">
+            <AccountLink />
+          </nav>
+        )}
         <h1 className="brand">Inglês com música</h1>
         <button className="button" onClick={() => login()}>
           Entrar com Spotify
@@ -121,16 +112,20 @@ export default function Home() {
         <Link className="button ghost" href="/flashcards">
           Flashcards
         </Link>
-        <button
-          className="button ghost"
-          onClick={() => {
-            logout();
-            setNowPlaying(null);
-            setLoggedIn(false);
-          }}
-        >
-          Sair
-        </button>
+        {hasAccount ? (
+          <AccountLink />
+        ) : (
+          <button
+            className="button ghost"
+            onClick={() => {
+              logout();
+              setNowPlaying(null);
+              setLoggedIn(false);
+            }}
+          >
+            Sair
+          </button>
+        )}
       </nav>
 
       {nowPlaying === null && !error && <p className="muted">Procurando o que está tocando…</p>}
@@ -144,5 +139,13 @@ export default function Home() {
       )}
       {error && <p className="error">{error}</p>}
     </main>
+  );
+}
+
+function AccountLink() {
+  return (
+    <Link className="button ghost" href="/conta">
+      Minha conta
+    </Link>
   );
 }

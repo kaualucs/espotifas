@@ -1,6 +1,7 @@
 // Explica uma palavra ou expressão, com um exemplo. O resultado vale para todas as músicas.
-import { denyAccess } from "@/lib/access";
-import { askAI, createOnce, fail, failFrom, hasApiKey, missingKey, readCache, readJson } from "@/lib/ai";
+import { requireAccount } from "@/lib/access";
+import { askAI, createOnce, failFrom, missingKey, readCache } from "@/lib/ai";
+import { fail, readJson } from "@/lib/http";
 import { hasWords, type WordInfo } from "@/lib/study";
 
 const CACHE_VERSION = 1; // aumente ao mudar o prompt
@@ -24,8 +25,8 @@ const SCHEMA = {
 };
 
 export async function POST(request: Request) {
-  const denied = denyAccess(request);
-  if (denied) return denied;
+  const account = await requireAccount();
+  if (account instanceof Response) return account;
 
   const body = await readJson(request);
   if (
@@ -42,12 +43,14 @@ export async function POST(request: Request) {
   const key = [CACHE_VERSION, body.language, word];
   const saved = await readCache<WordInfo>("words", key);
   if (saved) return Response.json(saved);
-  if (!hasApiKey()) return missingKey();
+  if (!account.geminiKey) return missingKey();
 
   try {
     const content = `Idioma: ${LANGUAGES[body.language]}\nPalavra ou expressão: ${word}`;
     return Response.json(
-      await createOnce("words", key, () => askAI<WordInfo>({ prefer: "light", system: SYSTEM, schema: SCHEMA, content })),
+      await createOnce("words", key, () =>
+        askAI<WordInfo>({ apiKey: account.geminiKey, prefer: "light", system: SYSTEM, schema: SCHEMA, content }),
+      ),
     );
   } catch (e) {
     return failFrom(e);

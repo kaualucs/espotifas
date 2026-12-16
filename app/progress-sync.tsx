@@ -1,19 +1,20 @@
 "use client";
 
 import { useEffect } from "react";
-import { accessStore } from "@/lib/app-api";
+import { accountStore } from "@/lib/app-api";
 import { sync } from "@/lib/progress-sync";
 
-/** Sincroniza ao abrir o app, ao voltar para a aba e quando a senha muda. */
+/** Sincroniza ao abrir o app, ao voltar para a aba e ao entrar na conta. */
 export function ProgressSync() {
-  const { password } = accessStore.use();
+  const userId = accountStore.use()?.userId;
 
   useEffect(() => {
+    if (!userId) return;
     sync(true);
     const onVisibilityChange = () => sync(document.visibilityState === "visible");
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => document.removeEventListener("visibilitychange", onVisibilityChange);
-  }, [password]);
+  }, [userId]);
 
   return null;
 }

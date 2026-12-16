@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { GoogleGenAI } from "@google/genai";
 import { getTranslation, hasDb, saveTranslation } from "./db";
+import { fail, UserError } from "./http";
 
 // Todos têm plano gratuito, cada um com a sua cota. Se um estiver sobrecarregado ou sem cota, o app tenta o próximo.
 // O 3.6 fica por último porque demora mais de um minuto por letra.
@@ -14,23 +15,13 @@ const MODELS = {
 const ROUNDS = 3; // quantas vezes passa pela lista toda
 const ROUND_DELAY_MS = 3000;
 
-/** Erro com mensagem pronta para mostrar na tela. */
-export class UserError extends Error {}
-
 type Question = {
+  apiKey: string; // de quem fez o pedido
   system: string;
   content: string;
   schema: Record<string, unknown>;
   prefer: "best" | "light";
 };
-
-function apiKey() {
-  return process.env.GEMINI_API_KEY?.trim() ?? "";
-}
-
-export function hasApiKey() {
-  return apiKey() !== "";
-}
 
 /** Código HTTP do erro, quando a API chegou a responder. */
 function statusOf(e: unknown) {
@@ -39,8 +30,8 @@ function statusOf(e: unknown) {
 }
 
 /** Faz uma pergunta e devolve a resposta no formato do schema. */
-export async function askAI<T>({ system, content, schema, prefer }: Question): Promise<T> {
-  const client = new GoogleGenAI({ apiKey: apiKey() });
+export async function askAI<T>({ apiKey, system, content, schema, prefer }: Question): Promise<T> {
+  const client = new GoogleGenAI({ apiKey });
   const ask = async (model: string): Promise<T> => {
     const interaction = await client.interactions.create(
       {
@@ -135,18 +126,8 @@ export function createOnce<T>(folder: string, key: unknown, create: () => Promis
   return job;
 }
 
-export function fail(error: string, status: number) {
-  return Response.json({ error }, { status });
-}
-
 export function missingKey() {
-  return fail("Falta a chave do Gemini. Coloque GEMINI_API_KEY no arquivo .env.local.", 503);
-}
-
-/** Lê o corpo do pedido. Exigir JSON impede que outro site aberto no navegador gaste a sua cota. */
-export async function readJson(request: Request) {
-  if (!request.headers.get("content-type")?.startsWith("application/json")) return null;
-  return request.json().catch(() => null);
+  return fail("Falta a chave do Gemini. Cadastre em Minha conta ou, no PC, em GEMINI_API_KEY no arquivo .env.local.", 503);
 }
 
 export function failFrom(e: unknown) {
@@ -155,9 +136,9 @@ export function failFrom(e: unknown) {
   const status = statusOf(e);
   const details = String((e as { body?: unknown } | null)?.body ?? "");
   if (status === 401 || status === 403 || details.includes("API_KEY_INVALID") || details.includes("API key not valid")) {
-    return fail("A chave GEMINI_API_KEY não foi aceita.", 502);
+    return fail("O Google não aceitou a sua chave do Gemini. Confira em Minha conta.", 502);
   }
-  if (status === 429) return fail("A cota gratuita do Gemini acabou por enquanto. Tente de novo mais tarde.", 502);
+  if (status === 429) return fail("A sua cota gratuita do Gemini acabou por enquanto. Tente de novo mais tarde.", 502);
   if (status !== null && status >= 500) {
     return fail("O Gemini gratuito está sobrecarregado agora. Tente de novo em alguns minutos.", 502);
   }

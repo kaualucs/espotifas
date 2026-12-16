@@ -1,7 +1,7 @@
 // Login com o Spotify usando "Authorization Code + PKCE".
 // É o fluxo indicado para apps que rodam no navegador: não precisa do Client Secret.
+import { accountStore } from "./app-api";
 
-const CLIENT_ID = (process.env.NEXT_PUBLIC_SPOTIFY_CLIENT_ID ?? "").trim();
 const CONTROL_SCOPE = "user-modify-playback-state"; // pausar e pular (exige Premium)
 const SCOPES = ["user-read-currently-playing", CONTROL_SCOPE];
 
@@ -29,8 +29,9 @@ class TokenError extends Error {
   }
 }
 
-export function hasClientId() {
-  return CLIENT_ID.length > 0;
+/** Cada pessoa usa o app que criou no painel do Spotify. */
+function clientId() {
+  return accountStore.get()?.clientId ?? "";
 }
 
 export function redirectUri() {
@@ -60,7 +61,7 @@ export async function login() {
 
   const params = new URLSearchParams({
     response_type: "code",
-    client_id: CLIENT_ID,
+    client_id: clientId(),
     scope: SCOPES.join(" "),
     redirect_uri: redirectUri(),
     code_challenge_method: "S256",
@@ -74,7 +75,7 @@ async function requestToken(body: Record<string, string>): Promise<TokenResponse
   const res = await fetch("https://accounts.spotify.com/api/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ client_id: CLIENT_ID, ...body }),
+    body: new URLSearchParams({ client_id: clientId(), ...body }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

@@ -198,21 +198,81 @@ code {
   text-align: center;
 }
 
-.password {
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 400px;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--panel);
+}
+
+.form.wide {
+  max-width: 620px;
+}
+
+.form h2,
+.form p,
+.form ol {
+  margin: 0;
+}
+
+.form p {
+  text-align: left;
+}
+
+.form h2 {
+  font-size: 20px;
+}
+
+.form ol {
+  padding-left: 22px;
+  line-height: 1.6;
+}
+
+.form p:empty {
+  display: none;
+}
+
+.form a {
+  color: var(--accent);
+}
+
+.form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.form input {
+  padding: 11px 14px;
+  border: 1px solid var(--muted);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+}
+
+.form .button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.copy {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
+  gap: 8px;
+  margin: 6px 0;
 }
 
-.password input {
-  padding: 11px 16px;
-  border: 1px solid var(--muted);
-  border-radius: 999px;
-  background: var(--panel);
-  color: var(--text);
-  font: inherit;
+.copy code {
+  overflow-wrap: anywhere;
 }
 
 .lyrics {

@@ -5,11 +5,9 @@ import { knowledgeStore, wordKey, type Knowledge } from "@/lib/knowledge";
 import type { LyricLine, Lyrics } from "@/lib/lyrics-api";
 import { guessLanguage, listSongWords, splitVerse, type SongWord } from "@/lib/song-words";
 import type { Track } from "@/lib/spotify-api";
-import { accessStore } from "@/lib/app-api";
 import { hasWords, splitByPhrases, type Study, type StudyLine } from "@/lib/study";
 import { getSavedStudy, translateSong } from "@/lib/translation-api";
 import { usePlaybackPosition } from "./now-playing-card";
-import { PasswordForm } from "./password-form";
 import { WordPanel } from "./word-panel";
 
 const MANUAL_SCROLL_PAUSE_MS = 4000;
@@ -69,7 +67,6 @@ export function StudyLyrics({ track, lyrics }: StudyLyricsProps) {
   );
   const { state, retry } = useStudy(track, texts);
   const study = state.kind === "done" ? state.study : null;
-  const needsPassword = accessStore.use().needed;
   const guess = useMemo(() => guessLanguage(texts), [texts]);
   const language = study?.language ?? guess;
   const words = useMemo(() => listSongWords(texts, study, language), [texts, study, language]);
@@ -82,7 +79,7 @@ export function StudyLyrics({ track, lyrics }: StudyLyricsProps) {
         {state.kind === "waiting" && "A tradução começa em alguns segundos…"}
         {state.kind === "translating" && "Traduzindo a letra… na primeira vez pode demorar um pouco."}
         {study?.language === "pt" && "Esta música já está em português."}
-        {state.kind === "error" && !needsPassword && (
+        {state.kind === "error" && (
           <>
             <span className="error">{state.message}</span>{" "}
             <button className="button ghost" onClick={retry}>
@@ -91,7 +88,6 @@ export function StudyLyrics({ track, lyrics }: StudyLyricsProps) {
           </>
         )}
       </div>
-      {needsPassword && <PasswordForm onSubmit={retry} />}
       {lyrics.kind === "plain" && <p className="muted">Esta letra não tem sincronia com a música.</p>}
       <div className="study">
         {lyrics.kind === "synced" ? (

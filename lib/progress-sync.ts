@@ -1,19 +1,20 @@
 // Mantém respostas e flashcards iguais em todos os aparelhos.
 // O navegador continua sendo a cópia principal em uso: sem internet ou sem banco, o app funciona igual
 // e as mudanças esperam numa lista de pendentes.
-import { post } from "./app-api";
+import { accountStore, post } from "./app-api";
 import { cardStore, parseCards, type Flashcard } from "./flashcards";
 import { knowledgeStore, parseKnowledge } from "./knowledge";
 import { createLocalStore } from "./local-store";
 import { MAX_CHANGES, type Change, type Entry } from "./progress";
 
 const PENDING_KEY = "sync_pending";
+const OWNER_KEY = "data_owner"; // conta dona do progresso guardado neste navegador
 const PUSH_DELAY_MS = 1500; // junta várias respostas seguidas num pedido só
 const OLDEST = 1; // o que existia antes da primeira sincronização perde para o que já está no banco
 
 type Pending = Record<string, number>; // chave -> quando mudou
 
-/** "off": sem banco; "ok": tudo salvo; qualquer outro texto: o erro. */
+/** "off": sem conta; "ok": tudo salvo; qualquer outro texto: o erro. */
 export const syncStatus = createLocalStore<string>("sync_status", "off", String);
 
 function localEntries(knowledge = knowledgeStore.get(), cards = cardStore.get()): Map<string, unknown> {
@@ -52,6 +53,26 @@ function markChanged(before: Map<string, unknown>, after: Map<string, unknown>) 
 knowledgeStore.onChange((before, after) => markChanged(localEntries(before, []), localEntries(after, [])));
 cardStore.onChange((before, after) => markChanged(localEntries({}, before), localEntries({}, after)));
 
+/** Passa o progresso deste navegador para a conta. Se era de outra, apaga a cópia local e devolve false. */
+export function claimLocalData(userId: string): boolean {
+  const owner = localStorage.getItem(OWNER_KEY);
+  if (owner === userId) return true;
+  if (owner === null) {
+    localStorage.removeItem(PENDING_KEY); // de antes das contas: sobe tudo para a primeira que entrar
+  } else {
+    applying = true;
+    try {
+      knowledgeStore.set({});
+      cardStore.set([]);
+    } finally {
+      applying = false;
+    }
+    writePending({});
+  }
+  localStorage.setItem(OWNER_KEY, userId);
+  return owner === null;
+}
+
 /** Troca a cópia local pela do banco, preservando o que mudou aqui e ainda não subiu. */
 function applyRemote(entries: Entry[], pending: Pending) {
   const merged = new Map(entries.map(({ key, value }) => [key, value]));
@@ -71,6 +92,8 @@ function applyRemote(entries: Entry[], pending: Pending) {
 }
 
 async function run(load: boolean) {
+  const userId = accountStore.get()?.userId;
+  if (!userId) return syncStatus.set("off");
   const sent = readPending();
   const local = localEntries();
   const changes: Change[] = Object.entries(sent).map(([key, updatedAt]) => ({
@@ -83,11 +106,12 @@ async function run(load: boolean) {
   let entries: Entry[] = [];
   for (let i = 0; i === 0 || i < changes.length; i += MAX_CHANGES) {
     const isLast = i + MAX_CHANGES >= changes.length;
-    const body = { changes: changes.slice(i, i + MAX_CHANGES), load: load && isLast };
+    const body = { userId, changes: changes.slice(i, i + MAX_CHANGES), load: load && isLast };
     const result = await post<{ entries: Entry[] }>("/api/progress", body);
-    if (!result) return syncStatus.set("off");
-    entries = result.entries;
+    entries = result?.entries ?? [];
   }
+
+  if (accountStore.get()?.userId !== userId) return; // trocou de conta durante o envio
 
   // O que mudou durante o envio continua pendente.
   const pending = Object.fromEntries(Object.entries(readPending()).filter(([key, at]) => sent[key] !== at));

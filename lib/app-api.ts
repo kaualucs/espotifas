@@ -1,30 +1,42 @@
-// Pedidos do navegador ao servidor do app, com a senha.
+// Conta de quem está usando e pedidos do navegador ao servidor do app.
 import { createLocalStore } from "./local-store";
 
-/** Senha do app. "needed" liga quando o servidor recusa a senha atual. */
-type Access = { password: string; needed: boolean };
+/** userId null = app no PC sem banco: sem login, com as chaves do .env.local. */
+export type AccountInfo = { userId: string | null; email: string; clientId: string; hasGeminiKey: boolean };
 
-function parseAccess(data: unknown): Access {
-  const { password, needed } = (data ?? {}) as Partial<Access>;
-  return { password: typeof password === "string" ? password : "", needed: needed === true };
+function parseAccount(data: unknown): AccountInfo | null {
+  const account = data as Partial<AccountInfo> | null;
+  return typeof account?.clientId === "string" ? (account as AccountInfo) : null;
 }
 
-export const accessStore = createLocalStore<Access>("app_access", { password: "", needed: false }, parseAccess);
+/** null = ninguém entrou. A cópia no navegador só evita a espera ao abrir: quem decide é o servidor. */
+export const accountStore = createLocalStore<AccountInfo | null>("account", null, parseAccount);
+
+/** Ninguém entrou, ou a sessão venceu. */
+export class SignedOutError extends Error {}
+
+async function send<T>(path: string, init: RequestInit): Promise<T | null> {
+  const res = await fetch(path, init);
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    accountStore.set(null); // volta para a tela de entrar
+    throw new SignedOutError(data.error);
+  }
+  if (!res.ok) throw new Error(data.error ?? "O servidor do app não respondeu.");
+  return data;
+}
 
 /** Devolve null quando o servidor responde que não tem nada (204). */
-export async function post<T>(path: string, body: object, signal?: AbortSignal): Promise<T | null> {
-  const res = await fetch(path, {
+export function post<T>(path: string, body: object, signal?: AbortSignal): Promise<T | null> {
+  return send(path, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-app-password": encodeURIComponent(accessStore.get().password), // cabeçalhos não aceitam acentos
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
     signal,
   });
-  if (res.status === 204) return null;
-  const data = await res.json().catch(() => ({}));
-  if (res.status === 401) accessStore.set({ ...accessStore.get(), needed: true });
-  if (!res.ok) throw new Error(data.error ?? "O servidor do app não respondeu.");
-  return data;
+}
+
+export function get<T>(path: string): Promise<T | null> {
+  return send(path, { cache: "no-store" });
 }
